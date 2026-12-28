@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Snowman video quiz</title>
+<style>
+:root{color-scheme:light;--bg:#eaf2fa;--card:#fff;--ink:#14284b;--accent:#b8362a}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1b30;--card:#182846;--ink:#e8f0fb;--accent:#ff8a70}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Segoe UI",sans-serif}
+main{max-width:46rem;margin:auto;padding:1rem}
+#wrap{aspect-ratio:16/9}#wrap iframe{width:100%;height:100%;border:0}
+section{background:var(--card);padding:1rem;border-radius:.6rem;margin-top:1rem}
+input{font:inherit;padding:.4rem;max-width:100%}
+button{font:inherit;padding:.4rem .8rem;margin:.2rem;cursor:pointer}
+#msg{font-weight:700;color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+<h1>⛄ Snowman: listen and fill in</h1>
+<div id="wrap"><div id="player"></div></div>
+<section id="quiz" hidden>
+<p id="prompt"></p>
+<input id="ans" autocomplete="off" aria-label="Your answer">
+<button id="ok">Check</button><button id="again">Listen again</button><button id="skip">Show answer</button>
+</section>
+<p id="msg" aria-live="polite">Press play. The video will stop when it’s your turn.</p>
+<section id="teacher">
+<h2>Teacher: add your stops</h2>
+<p>Play the video and pause just after the missing word. Type the word, then press “Add stop”.</p>
+<p><input id="word" placeholder="missing word(s)"> <input id="clue" placeholder="words before the gap (optional)"> <button id="add">Add stop</button></p>
+<ol id="list"></ol>
+<button id="share">Make student link</button>
+<p><input id="link" readonly hidden style="width:100%" aria-label="Student link"></p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let player,stops=[],current=null,done=new Set(),student=false;
+const read=s=>JSON.parse(decodeURIComponent(atob(s)));
+try{if(location.hash.length>1){stops=read(location.hash.slice(1));student=true}else stops=JSON.parse(localStorage.getItem("snowstops"))||[]}catch(e){$("msg").textContent="Couldn’t load the saved stops."}
+$("teacher").hidden=student;
+const save=()=>{try{localStorage.setItem("snowstops",JSON.stringify(stops))}catch(e){}};
+const clean=s=>s.toLowerCase().replace(/’/g,"'").replace(/[.,!?]/g,"").replace(/\s+/g," ").trim();
+function list(){$("list").textContent="";stops.forEach((s,i)=>{const li=document.createElement("li");li.textContent=`${s.t.toFixed(1)} s: ${s.c} ___ (${s.w}) `;const b=document.createElement("button");b.textContent="Delete";b.onclick=()=>{stops.splice(i,1);done.clear();save();list()};li.append(b);$("list").append(li)})}
+list();
+window.onYouTubeIframeAPIReady=()=>{player=new YT.Player("player",{videoId:"gset79KMmt0",playerVars:{rel:0,playsinline:1},events:{onReady:()=>setInterval(tick,200),onError:()=>$("msg").textContent="YouTube won’t play this video here. Check that the page is online, or try another upload of the song."}})};
+function tick(){
+if(current){if(player.getPlayerState()===1)player.pauseVideo();return}
+if(!student)return;
+const now=player.getCurrentTime();const s=stops.find(x=>!done.has(x)&&now>=x.t);
+if(s){current=s;player.pauseVideo();$("prompt").textContent=`${s.c} _____ (starts with “${s.w[0]}”)`;$("ans").value="";$("quiz").hidden=false;$("msg").textContent="Your turn!";$("ans").focus()}}
+function resume(t){$("quiz").hidden=true;current=null;$("msg").textContent=t;player.playVideo()}
+function check(){if(!current)return;if(current.w.split("|").some(w=>clean(w)===clean($("ans").value))){done.add(current);resume("✓ Correct!")}else $("msg").textContent="✗ Not yet. Listen again."}
+$("ok").onclick=check;$("ans").onkeydown=e=>{if(e.key==="Enter")check()};
+$("again").onclick=()=>{const s=current;player.seekTo(Math.max(0,s.t-5),true);resume("Listen carefully.")};
+$("skip").onclick=()=>{$("msg").textContent="Answer: "+current.w.split("|")[0]+". Press play to continue.";done.add(current);current=null;$("quiz").hidden=true};
+$("add").onclick=()=>{const w=$("word").value.trim();if(!w||!player?.getCurrentTime){$("msg").textContent="Type the missing word and wait for the video to load.";return}const s={t:player.getCurrentTime(),w,c:$("clue").value.trim()};stops.push(s);stops.sort((a,b)=>a.t-b.t);done.add(s);$("word").value=$("clue").value="";save();list()};
+$("share").onclick=()=>{$("link").hidden=false;$("link").value=location.href.split("#")[0]+"#"+btoa(encodeURIComponent(JSON.stringify(stops)));$("link").select();$("msg").textContent="Copy this link and send it to students."};
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>
