@@ -5,16 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Snowman video quiz</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap">
 <style>
 :root{color-scheme:light;--bg:#eaf2fa;--card:#fff;--ink:#14284b;--accent:#b8362a}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1b30;--card:#182846;--ink:#e8f0fb;--accent:#ff8a70}}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Segoe UI",sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Montserrat,"Segoe UI",sans-serif}
 main{max-width:46rem;margin:auto;padding:1rem}
 #wrap{aspect-ratio:16/9}#wrap iframe{width:100%;height:100%;border:0}
 section{background:var(--card);padding:1rem;border-radius:.6rem;margin-top:1rem}
 input{font:inherit;padding:.4rem;max-width:100%}
 button{font:inherit;padding:.4rem .8rem;margin:.2rem;cursor:pointer}
-#msg{font-weight:700;color:var(--accent)}
+#ans{width:28rem}
+#msg{font-weight:700;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -27,6 +29,7 @@ button{font:inherit;padding:.4rem .8rem;margin:.2rem;cursor:pointer}
 <button id="ok">Check</button><button id="again">Listen again</button><button id="skip">Show answer</button>
 </section>
 <p id="msg" aria-live="polite">Press play. The video will stop when it’s your turn.</p>
+<ol id="answered"></ol>
 <section id="teacher">
 <h2>Teacher: add your stops</h2>
 <p>Play from <input id="from" size="5" value="0:40"> to <input id="to" size="5" value="1:25"> (minutes:seconds)</p>
@@ -61,13 +64,14 @@ if(now<from-1||now>to+1){player.seekTo(from,true);return}
 if(now>=to){player.pauseVideo();player.seekTo(from,true);done.clear();$("msg").textContent="End of the clip. Press play to watch again.";return}}
 if(!student||player.getPlayerState()!==1)return;
 const s=stops.find(x=>!done.has(x)&&x.t>=from&&x.t<=to&&now>=x.t);
-if(s){current=s;player.pauseVideo();$("prompt").textContent=`${s.c} _____ ${s.e||""} (starts with “${s.w[0]}”)`;$("ans").value="";$("quiz").hidden=false;$("msg").textContent="Your turn!";$("ans").focus()}}
+if(s){current=s;player.pauseVideo();$("prompt").textContent=`${s.c} __________ ${s.e||""} (starts with “${s.w[0]}”)`;$("ans").value="";$("quiz").hidden=false;$("msg").textContent="Your turn!";$("ans").focus()}}
 function resume(t){$("quiz").hidden=true;current=null;$("msg").textContent=t;player.playVideo()}
 const full=s=>[s.c,s.w.split("|")[0],s.e].filter(Boolean).join(" ");
-function check(){if(!current)return;if(current.w.split("|").some(w=>clean(w)===clean($("ans").value))){done.add(current);resume("✓ Correct! "+full(current))}else $("msg").textContent="✗ Not yet. Listen again."}
+function keep(s){const t=full(s);if([...$("answered").children].some(li=>li.textContent===t))return;const li=document.createElement("li");li.textContent=t;$("answered").append(li)}
+function check(){if(!current)return;if(current.w.split("|").some(w=>clean(w)===clean($("ans").value))){done.add(current);keep(current);resume("✓ Correct! "+full(current))}else $("msg").textContent="✗ Not yet. Listen again."}
 $("ok").onclick=check;$("ans").onkeydown=e=>{if(e.key==="Enter")check()};
 $("again").onclick=()=>{const s=current;player.seekTo(Math.max(0,s.t-5),true);resume("Listen carefully.")};
-$("skip").onclick=()=>{$("msg").textContent="Answer: "+full(current)+" (press play to continue)";done.add(current);current=null;$("quiz").hidden=true};
+$("skip").onclick=()=>{$("msg").textContent="Answer: "+full(current)+" (press play to continue)";done.add(current);keep(current);current=null;$("quiz").hidden=true};
 $("add").onclick=()=>{const w=$("word").value.trim();if(!w||!player?.getCurrentTime){$("msg").textContent="Type the missing word and wait for the video to load.";return}const s={t:player.getCurrentTime(),w,c:$("clue").value.trim(),e:$("after").value.trim()};stops.push(s);stops.sort((a,b)=>a.t-b.t);done.add(s);$("word").value=$("clue").value=$("after").value="";save();list()};
 $("share").onclick=()=>{$("link").hidden=false;$("link").value=location.href.split("#")[0]+"#"+btoa(encodeURIComponent(JSON.stringify({r:range,s:stops})));$("link").select();$("msg").textContent="Copy this link and send it to students."};
 </script>
